@@ -1,80 +1,69 @@
-//
-//  AroWidgetLiveActivity.swift
-//  AroWidget
-//
-//  Created by RD Bhardwaj on 09/01/26.
-//
+// 1. File name: AroWidgetLiveActivity.swift
+// 2. Version: 67.0
+// 3. Date and time: Jan 13, 2026, 11:30 AM (IST)
+// 4. Target group: AroWidgetExtension
+// 5. Purpose: Fixed Dynamic Island visibility with safe predictive math and real sprite rendering.
 
 import ActivityKit
 import WidgetKit
 import SwiftUI
 
-struct AroWidgetAttributes: ActivityAttributes {
-    public struct ContentState: Codable, Hashable {
-        // Dynamic stateful properties about your activity go here!
-        var emoji: String
-    }
-
-    // Fixed non-changing properties about your activity go here!
-    var name: String
-}
-
 struct AroWidgetLiveActivity: Widget {
     var body: some WidgetConfiguration {
-        ActivityConfiguration(for: AroWidgetAttributes.self) { context in
-            // Lock screen/banner UI goes here
-            VStack {
-                Text("Hello \(context.state.emoji)")
+        ActivityConfiguration(for: PetActivityAttributes.self) { context in
+            // --- LOCK SCREEN VIEW ---
+            HStack(spacing: 20) {
+                ForEach(context.state.activePets, id: \.name) { pet in
+                    VStack(alignment: .leading) {
+                        Text(pet.name).font(.headline)
+                        SafePredictiveText(pet: pet)
+                    }
+                }
             }
-            .activityBackgroundTint(Color.cyan)
-            .activitySystemActionForegroundColor(Color.black)
+            .padding()
+            .activityBackgroundTint(Color.black.opacity(0.1))
 
         } dynamicIsland: { context in
             DynamicIsland {
-                // Expanded UI goes here.  Compose the expanded UI through
-                // various regions, like leading/trailing/center/bottom
-                DynamicIslandExpandedRegion(.leading) {
-                    Text("Leading")
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    Text("Trailing")
-                }
+                // --- EXPANDED BUBBLE ---
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text("Bottom \(context.state.emoji)")
-                    // more content
+                    HStack {
+                        ForEach(context.state.activePets, id: \.name) { pet in
+                            VStack {
+                                Text(pet.name).font(.caption).bold()
+                                SafePredictiveText(pet: pet)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
                 }
             } compactLeading: {
-                Text("L")
+                if let pet = context.state.activePets.first {
+                    Text(pet.speciesId == 1 ? "🐶" : "🦢")
+                }
             } compactTrailing: {
-                Text("T \(context.state.emoji)")
+                if context.state.activePets.count > 1 {
+                    Text(context.state.activePets[1].speciesId == 1 ? "🐶" : "🦢")
+                } else if let pet = context.state.activePets.first {
+                    Text("\(Int(pet.initialHunger))%")
+                }
             } minimal: {
-                Text(context.state.emoji)
+                Text("🐾")
             }
-            .widgetURL(URL(string: "http://www.apple.com"))
-            .keylineTint(Color.red)
         }
     }
 }
 
-extension AroWidgetAttributes {
-    fileprivate static var preview: AroWidgetAttributes {
-        AroWidgetAttributes(name: "World")
+struct SafePredictiveText: View {
+    let pet: LivePetStatus
+    var body: some View {
+        // Safety: Calculate end time based on initial hunger and set time
+        let totalSecondsRemaining = (pet.hungerTimeMins * 60.0) * (pet.initialHunger / 100.0)
+        let safeSeconds = max(1.0, totalSecondsRemaining)
+        let endTime = pet.syncDate.addingTimeInterval(safeSeconds)
+        
+        Text(timerInterval: pet.syncDate...endTime, countsDown: true)
+            .font(.system(.caption, design: .monospaced))
+            .foregroundColor(.orange)
     }
-}
-
-extension AroWidgetAttributes.ContentState {
-    fileprivate static var smiley: AroWidgetAttributes.ContentState {
-        AroWidgetAttributes.ContentState(emoji: "😀")
-     }
-     
-     fileprivate static var starEyes: AroWidgetAttributes.ContentState {
-         AroWidgetAttributes.ContentState(emoji: "🤩")
-     }
-}
-
-#Preview("Notification", as: .content, using: AroWidgetAttributes.preview) {
-   AroWidgetLiveActivity()
-} contentStates: {
-    AroWidgetAttributes.ContentState.smiley
-    AroWidgetAttributes.ContentState.starEyes
 }

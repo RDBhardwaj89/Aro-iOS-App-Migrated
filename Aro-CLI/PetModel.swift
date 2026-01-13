@@ -1,8 +1,8 @@
 // 1. File name: PetModel.swift
-// 2. Version: 52.0
-// 3. Date and time: Jan 10, 2026, 10:30 AM (IST)
+// 2. Version: 67.0
+// 3. Date and time: Jan 13, 2026, 11:30 AM (IST)
 // 4. Target group: Aro-CLI
-// 5. Purpose: Professional relational schema for persistent pet and metadata storage.
+// 5. Purpose: Complete Relational Schema including Food, Diet, and Pet persistent states with hungerRate sync.
 
 import Foundation
 import SwiftData
@@ -96,5 +96,7 @@ class PetModel {
         self.id = UUID()
         self.isLaunched = false
         self.lastUpdate = Date()
+        self.hungerRate = 0.2
+        self.hungerTime = 50.0
     }
 }
