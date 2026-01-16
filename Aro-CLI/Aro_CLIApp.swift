@@ -1,8 +1,6 @@
 // 1. File name: Aro_CLIApp.swift
-// 2. Version: 67.0
-// 3. Date and time: Jan 13, 2026, 11:30 AM (IST)
-// 4. Target group: Aro-CLI
-// 5. Purpose: Professional entry point. Isolates database to local storage to fix Simulator/iPad Sandbox crashes.
+// 2. Version: 70.2
+// 3. Purpose: App Entry. Added onOpenURL to handle interaction from Dynamic Island.
 
 import SwiftUI
 import SwiftData
@@ -12,25 +10,23 @@ struct Aro_CLIApp: App {
     let container: ModelContainer
 
     init() {
+        let appGroupID = "group.com.BrainBliss.Aro-CLI"
+        let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)!
+        let supportURL = groupURL.appendingPathComponent("Library/Application Support")
+        try? FileManager.default.createDirectory(at: supportURL, withIntermediateDirectories: true)
+        let config = ModelConfiguration(url: supportURL.appendingPathComponent("default.store"))
+
         do {
-            // Explicitly set to Local (Non-Shared) folder to stop Sandbox errors
-            let config = ModelConfiguration(isStoredInMemoryOnly: false)
-            container = try ModelContainer(
-                for: PetModel.self,
-                SpeciesMetadata.self,
-                AnimationMetadata.self,
-                FoodMetadata.self,
-                DietMetadata.self,
-                configurations: config
-            )
-        } catch {
-            fatalError("Failed to initialize model container: \(error)")
-        }
+            container = try ModelContainer(for: PetModel.self, SpeciesMetadata.self, AnimationMetadata.self, FoodMetadata.self, DietMetadata.self, configurations: config)
+        } catch { fatalError("SwiftData Failure: \(error)") }
     }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .onOpenURL { url in
+                    print("Pet App Awakened by Island: \(url)")
+                }
         }
         .modelContainer(container)
     }

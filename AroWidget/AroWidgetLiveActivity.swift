@@ -1,8 +1,7 @@
 // 1. File name: AroWidgetLiveActivity.swift
-// 2. Version: 67.0
-// 3. Date and time: Jan 13, 2026, 11:30 AM (IST)
-// 4. Target group: AroWidgetExtension
-// 5. Purpose: Fixed Dynamic Island visibility with safe predictive math and real sprite rendering.
+// 2. Date and time: 16-Jan-2026, 05:30 PM IST
+// 3. Version: 70.9
+// 4. Purpose: Professional Dynamic Island UI with Blue Folder Sprite support.
 
 import ActivityKit
 import WidgetKit
@@ -11,59 +10,58 @@ import SwiftUI
 struct AroWidgetLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PetActivityAttributes.self) { context in
-            // --- LOCK SCREEN VIEW ---
+            // LOCK SCREEN
             HStack(spacing: 20) {
                 ForEach(context.state.activePets, id: \.name) { pet in
-                    VStack(alignment: .leading) {
-                        Text(pet.name).font(.headline)
-                        SafePredictiveText(pet: pet)
+                    HStack {
+                        PetIslandSprite(path: pet.iconPath)
+                        VStack(alignment: .leading) {
+                            Text(pet.name).font(.headline)
+                            Text("\(Int(pet.initialHunger))%").font(.caption)
+                        }
                     }
                 }
             }
             .padding()
-            .activityBackgroundTint(Color.black.opacity(0.1))
-
+            .widgetURL(URL(string: "aroapp://launch"))
+            
         } dynamicIsland: { context in
             DynamicIsland {
-                // --- EXPANDED BUBBLE ---
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack {
+                    HStack(spacing: 25) {
                         ForEach(context.state.activePets, id: \.name) { pet in
                             VStack {
-                                Text(pet.name).font(.caption).bold()
-                                SafePredictiveText(pet: pet)
+                                PetIslandSprite(path: pet.iconPath)
+                                Text(pet.name).font(.caption2).bold()
+                                Text("\(Int(pet.initialHunger))%").font(.system(size: 8))
                             }
-                            .frame(maxWidth: .infinity)
                         }
-                    }
+                    }.padding()
                 }
             } compactLeading: {
-                if let pet = context.state.activePets.first {
-                    Text(pet.speciesId == 1 ? "🐶" : "🦢")
-                }
+                if let pet = context.state.activePets.first { PetIslandSprite(path: pet.iconPath) }
             } compactTrailing: {
-                if context.state.activePets.count > 1 {
-                    Text(context.state.activePets[1].speciesId == 1 ? "🐶" : "🦢")
-                } else if let pet = context.state.activePets.first {
-                    Text("\(Int(pet.initialHunger))%")
-                }
+                if let pet = context.state.activePets.first { Text("\(Int(pet.initialHunger))%").font(.caption2).bold() }
             } minimal: {
-                Text("🐾")
+                if let pet = context.state.activePets.first { PetIslandSprite(path: pet.iconPath) }
             }
+            .widgetURL(URL(string: "aroapp://launch"))
         }
     }
 }
 
-struct SafePredictiveText: View {
-    let pet: LivePetStatus
+struct PetIslandSprite: View {
+    let path: String
     var body: some View {
-        // Safety: Calculate end time based on initial hunger and set time
-        let totalSecondsRemaining = (pet.hungerTimeMins * 60.0) * (pet.initialHunger / 100.0)
-        let safeSeconds = max(1.0, totalSecondsRemaining)
-        let endTime = pet.syncDate.addingTimeInterval(safeSeconds)
-        
-        Text(timerInterval: pet.syncDate...endTime, countsDown: true)
-            .font(.system(.caption, design: .monospaced))
-            .foregroundColor(.orange)
+        // ROBUST BLUE FOLDER RESOLVER
+        if let uiImage = UIImage(named: path) {
+            Image(uiImage: uiImage)
+                .interpolation(.none)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 22, height: 22)
+        } else {
+            Text("🐾")
+        }
     }
 }

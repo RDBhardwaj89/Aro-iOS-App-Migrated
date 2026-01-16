@@ -1,8 +1,8 @@
 // 1. File name: PetModel.swift
-// 2. Version: 67.0
-// 3. Date and time: Jan 13, 2026, 11:30 AM (IST)
+// 2. Date and Time: 15-Jan-2026, 01:15 PM IST
+// 3. Version: 68.0
 // 4. Target group: Aro-CLI
-// 5. Purpose: Complete Relational Schema including Food, Diet, and Pet persistent states with hungerRate sync.
+// 5. Purpose: Complete Relational Schema. Added explicit initializers to resolve SwiftData 'backingData' errors.
 
 import Foundation
 import SwiftData
