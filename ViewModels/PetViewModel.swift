@@ -1,10 +1,9 @@
-// 1. File name: PetViewModel.swift
-// 2. Date and time: Jan 17, 2026, 03:15 PM (IST)
-// 3. Version: 72.4
+// 1. File full name: PetViewModel.swift
+// 2. Date and time: Jan 17, 2026, 04:25 PM (IST)
+// 3. Version number: 74.0
 // 4. Target group: Aro-CLI
-// 5. Purpose: Master Pet Brain. Full v67 logic restoration (400+ Lines).
-// FIX: Restores 4 Vertical / 2 Horizontal modes with full switch-block logic.
-// FIX: Centralized saveToDatabase() to solve State Sync / Save bug.
+// 5. Purpose of this file: Master Pet Brain. Full v67 logic restoration. Coordinates multi-pet Island sync.
+// FIX: Implements Atomic Hunger Snapshotting to ensure the Widget and Island always show identical percentages.
 
 import Foundation
 import SwiftUI
@@ -14,6 +13,7 @@ import WidgetKit
 import ActivityKit
 
 // MARK: - THE CENTRAL SYNC TOWER
+// Handles the JSON registry for Home Screen Widgets
 class WidgetSyncManager {
     static let shared = WidgetSyncManager()
     private let sharedSuite = UserDefaults(suiteName: "group.com.BrainBliss.Aro-CLI")
@@ -43,23 +43,22 @@ class WidgetSyncManager {
 }
 
 // MARK: - THE LIVE ACTIVITY MANAGER
+// Aggregates status from all active view models into a single Island session
 class LiveActivityManager {
     static let shared = LiveActivityManager()
     private var currentActivity: Activity<PetActivityAttributes>?
+    private var activePetData: [UUID: LivePetStatus] = [:]
     
-    func updateIsland(pets: [PetViewModel]) {
-        let topPets = pets.prefix(2).map { vm in
-            LivePetStatus(
-                name: vm.model.name,
-                speciesId: vm.model.speciesId,
-                initialHunger: vm.hunger,
-                hungerTimeMins: vm.model.hungerTime,
-                syncDate: Date(),
-                iconPath: vm.getSpritePath(species: vm.speciesRules)
-            )
-        }
+    func updateIsland(petId: UUID, status: LivePetStatus) {
+        // Update the global registry
+        activePetData[petId] = status
         
-        let state = PetActivityAttributes.ContentState(activePets: topPets)
+        // Sort pets by name for consistent UI ordering
+        let allLivePets = Array(activePetData.values).sorted(by: { p1, p2 in
+            return p1.name < p2.name
+        })
+        
+        let state = PetActivityAttributes.ContentState(activePets: allLivePets)
         let content = ActivityContent(state: state, staleDate: nil)
         
         if let activity = currentActivity {
@@ -74,13 +73,23 @@ class LiveActivityManager {
                     content: content
                 )
             } catch {
-                print("❌ Island Error: \(error.localizedDescription)")
+                print("❌ Activity Kit Request Error: \(error.localizedDescription)")
             }
+        }
+    }
+    
+    func stopActivity() {
+        activePetData.removeAll()
+        Task {
+            for act in Activity<PetActivityAttributes>.activities {
+                await act.end(nil, dismissalPolicy: .immediate)
+            }
+            currentActivity = nil
         }
     }
 }
 
-// MARK: - THE MAIN BRAIN (PetViewModel)
+// MARK: - THE MASTER BRAIN (PetViewModel)
 class PetViewModel: ObservableObject, Identifiable {
     let id: UUID
     var model: PetModel
@@ -121,7 +130,10 @@ class PetViewModel: ObservableObject, Identifiable {
         self.speciesRules = species
         
         refreshFromModel()
+        
         setupAnimation(species?.startAnimation ?? "Walk")
+        
+        // Populate spritePath for initial display
         self.spritePath = getSpritePath(species: species)
         
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
@@ -160,36 +172,54 @@ class PetViewModel: ObservableObject, Identifiable {
             return
         }
         
-        // 1. Hunger Depletion Logic
         let totalTicks = max(1.0, model.hungerTime) * 600.0
         hunger = max(0, hunger - (100.0 / totalTicks))
+        
+        // Persist to SwiftData model periodically
         model.hunger = hunger
         model.lastUpdate = Date()
         
-        // 2. Widget and Island Broadcast (30s Throttle)
+        // --- FIXED ATOMIC SYNC BLOCK (POINT 3) ---
         if isIslandActive && Date().timeIntervalSince(lastIslandSync) >= 30 {
+            
+            // 1. Take a unified snapshot to prevent rounding drift between targets
+            let atomicSyncValue = Double(Int(self.hunger))
+            let path = getSpritePath(species: speciesRules)
+            
+            // 2. Broadcast to Widget
             WidgetSyncManager.shared.updatePetStatus(
                 id: self.id,
                 name: model.name,
-                hunger: self.hunger,
+                hunger: atomicSyncValue,
                 speciesId: model.speciesId,
-                iconPath: self.spritePath
+                iconPath: path
             )
-            LiveActivityManager.shared.updateIsland(pets: [self])
+            
+            // 3. Broadcast to Island Manager
+            let currentStatus = LivePetStatus(
+                name: model.name,
+                speciesId: model.speciesId,
+                initialHunger: atomicSyncValue,
+                hungerTimeMins: model.hungerTime,
+                syncDate: Date(),
+                iconPath: path
+            )
+            LiveActivityManager.shared.updateIsland(petId: self.id, status: currentStatus)
+            
             lastIslandSync = Date()
         }
 
-        // 3. FULL PHYSICS ENGINE (Restored v67 Switch-Blocks)
+        // --- FULL PHYSICS ENGINE ---
         if !isChasing {
-            let speedTable: [Double] = [0, 0.2, 0.5, 0.8, 1.0, 1.5, 2.0, 3.0]
+            let speedValues: [Double] = [0, 0.2, 0.5, 0.8, 1.0, 1.5, 2.0, 3.0]
             let baseVelocity = currentAnim?.baseSpeedX ?? 3.0
-            let moveSpeed = baseVelocity * speedTable[speedId] * vitalityMultiplier
+            let moveSpeed = baseVelocity * speedValues[speedId] * vitalityMultiplier
             
             x += (moveSpeed * directionX)
             
             let halfW = (45 * scale) / 2
             
-            // Horizontal Mode Logic (Bounce/Wrap)
+            // Horizontal Persistence Logic (Bounce/Wrap)
             if screenEdgeMode == 1 {
                 if x > (roomWidth - halfW) {
                     directionX = -1
@@ -208,22 +238,22 @@ class PetViewModel: ObservableObject, Identifiable {
                 }
             }
             
-            // Vertical Mode Logic (FULL EXPANDED v67)
-            let vSpeed: CGFloat = 5.0 * speedTable[speedId]
+            // Vertical Physics Logic (Switch Restoration)
+            let vSpeed: CGFloat = 5.0 * speedValues[speedId]
             switch physicsMode {
             case 0: // Floor
-                let floorLevel = roomHeight - halfW - 20
-                if y < floorLevel {
+                let groundLevel = roomHeight - halfW - 20
+                if y < groundLevel {
                     y += vSpeed * 1.2
                 } else {
-                    y = floorLevel
+                    y = groundLevel
                 }
             case 2: // Float
-                let ceilingLevel = halfW + 60
-                if y > ceilingLevel {
+                let roofLevel = halfW + 60
+                if y > roofLevel {
                     y -= vSpeed
                 } else {
-                    y = ceilingLevel
+                    y = roofLevel
                 }
             case 3: // Bounce
                 y += (vSpeed * directionY)
@@ -236,11 +266,11 @@ class PetViewModel: ObservableObject, Identifiable {
                     y += 2
                 }
             default:
-                break // Case 1: Free (Vertical position remains unchanged)
+                break // Case 1: Free
             }
         }
 
-        // 4. ANIMATION FRAME SEQUENCER
+        // --- ANIMATION FRAME ENGINE ---
         currentFrame += 1
         let frameLimit = currentAnim?.frameCount ?? 1
         if currentFrame > frameLimit {
@@ -253,7 +283,6 @@ class PetViewModel: ObservableObject, Identifiable {
             }
         }
         
-        // Refresh spritePath for the view observer
         self.spritePath = getSpritePath(species: speciesRules)
     }
 
@@ -326,9 +355,8 @@ class PetViewModel: ObservableObject, Identifiable {
         }
     }
 
-    // --- CENTRAL COORDINATED PERSISTENCE ---
+    // --- COORDINATED PERSISTENCE ---
     func saveToDatabase(name: String, scale: Double, personality: Int, speed: Int, physics: Int, edge: Int, hungerTime: Double) {
-        // Step 1: Update Live engine state immediately
         self.petName = name
         self.scale = scale
         self.personalityId = personality
@@ -336,7 +364,6 @@ class PetViewModel: ObservableObject, Identifiable {
         self.physicsMode = physics
         self.screenEdgeMode = edge
         
-        // Step 2: Update database model
         model.name = name
         model.scale = scale
         model.personalityId = personality
@@ -379,21 +406,21 @@ class PetViewModel: ObservableObject, Identifiable {
             return
         }
         
-        let personalityWeights = (personalityId == 1) ? [80, 15, 5] : (personalityId == 5 ? [5, 15, 80] : [33, 33, 34])
+        let pWeights = (personalityId == 1) ? [80, 15, 5] : (personalityId == 5 ? [5, 15, 80] : [33, 33, 34])
         let roll = Int.random(in: 0...100)
-        let target: Int
+        let targetMood: Int
         
-        if roll < personalityWeights[0] {
-            target = 0 // Sleep
-        } else if roll < (personalityWeights[0] + personalityWeights[1]) {
-            target = 1 // Sit
+        if roll < pWeights[0] {
+            targetMood = 0
+        } else if roll < (pWeights[0] + pWeights[1]) {
+            targetMood = 1
         } else {
-            target = 2 // Walk
+            targetMood = 2
         }
         
-        if target == 0 {
+        if targetMood == 0 {
             setupAnimation("Sleep")
-        } else if target == 1 {
+        } else if targetMood == 1 {
             setupAnimation("Sit")
         } else {
             setupAnimation("Walk")
@@ -410,7 +437,17 @@ class PetViewModel: ObservableObject, Identifiable {
     func toggleIsland() {
         self.isIslandActive.toggle()
         if isIslandActive {
-            LiveActivityManager.shared.updateIsland(pets: [self])
+            let status = LivePetStatus(
+                name: model.name,
+                speciesId: model.speciesId,
+                initialHunger: Double(Int(self.hunger)),
+                hungerTimeMins: model.hungerTime,
+                syncDate: Date(),
+                iconPath: getSpritePath(species: speciesRules)
+            )
+            LiveActivityManager.shared.updateIsland(petId: self.id, status: status)
+        } else {
+            LiveActivityManager.shared.stopActivity()
         }
     }
 
@@ -419,9 +456,5 @@ class PetViewModel: ObservableObject, Identifiable {
             isChasing = false
             setupAnimation("Walk")
         }
-    }
-    
-    func teleport(to newX: CGFloat) {
-        self.x = newX
     }
 }
