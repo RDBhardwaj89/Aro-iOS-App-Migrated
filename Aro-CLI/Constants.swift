@@ -1,8 +1,9 @@
-// 1. File name: Constants.swift
-// 2. Version: 62.0
-// 3. Date and time: Jan 10, 2026, 01:15 PM (IST)
+// 1. File full name: Constants.swift
+// 2. Date and time: Jan 17, 2026, 05:25 PM (IST)
+// 3. Version number: 63.0
 // 4. Target group: Aro-CLI & AroWidgetExtension
-// 5. Purpose: Global constants and shared data models for multi-pet widget synchronization.
+// 5. Purpose of this file: Global constants and shared data models.
+// AMENDMENT: Added hungerRatePerMin to WidgetPetStatus to enable accurate background prediction.
 
 import Foundation
 
@@ -32,4 +33,6 @@ struct WidgetPetStatus: Codable {
     let hunger: Double
     let speciesId: Int
     let iconPath: String
+    // FIXED: The anchor rate required for Home Screen background math
+    let hungerRatePerMin: Double
 }

@@ -1,35 +1,38 @@
 // 1. File full name: ActivityAttributes.swift
-// 2. Date and time: Jan 17, 2026, 05:20 PM (IST)
-// 3. Version number: 18.0
+// 2. Date and time: Jan 17, 2026, 05:25 PM (IST)
+// 3. Version number: 19.0
 // 4. Target group: Aro-CLI & AroWidgetExtension
 // 5. Purpose of this file: Unified data contract for Live Activity synchronization.
+// AMENDMENT: Stores hungerRatePerMin for predictive Island state calculation.
 
 import Foundation
 import ActivityKit
 
 struct PetActivityAttributes: ActivityAttributes {
     public struct ContentState: Codable, Hashable {
-        // Synchronized list of active pets for multi-pet Island layout
+        // Aggregated pet status for multi-pet Dynamic Island rendering
         var activePets: [LivePetStatus]
     }
     
-    // Static session identifier
+    // Shared session name
     var activityName: String
 }
 
 struct LivePetStatus: Codable, Hashable {
-    // Basic Metadata
+    // Identity
     let name: String
     let speciesId: Int
     
-    // Background Prediction Anchors
+    // Prediction Anchors
     let initialHunger: Double
     let hungerTimeMins: Double
+    
+    // THE MATHEMATICAL RATE ANCHOR (Point 2 Fix)
     let hungerRatePerMin: Double
     
     // Temporal Anchor
     let syncDate: Date
     
-    // Asset Reference
+    // Asset Map
     let iconPath: String
 }
