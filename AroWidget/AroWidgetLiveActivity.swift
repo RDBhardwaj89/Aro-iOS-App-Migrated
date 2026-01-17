@@ -1,9 +1,9 @@
 // 1. File full name: AroWidgetLiveActivity.swift
-// 2. Date and time: Jan 17, 2026, 04:35 PM (IST)
-// 3. Version number: 72.0
+// 2. Date and time: Jan 17, 2026, 05:15 PM (IST)
+// 3. Version number: 77.0
 // 4. Target group: AroWidgetExtension
-// 5. Purpose of this file: Dynamic Island UI.
-// FIX: Standardized Integer display for hunger to maintain parity with Home Widget and App.
+// 5. Purpose of this file: Dynamic Island and Lock Screen implementation.
+// FIX: Replaced background 'Synced Time' with 'Hunger Percentage' for total UI parity.
 
 import ActivityKit
 import WidgetKit
@@ -12,18 +12,26 @@ import SwiftUI
 struct AroWidgetLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PetActivityAttributes.self) { context in
-            // LOCK SCREEN
-            HStack(spacing: 15) {
-                ForEach(context.state.activePets, id: \.name) { pet in
-                    HStack {
-                        PetIslandSprite(path: pet.iconPath)
-                        VStack(alignment: .leading) {
-                            Text(pet.name).font(.subheadline).bold()
-                            Text("\(Int(pet.initialHunger))% Hunger").font(.caption2)
+            // --- LOCK SCREEN / BANNER ---
+            VStack {
+                HStack(spacing: 14) {
+                    ForEach(context.state.activePets, id: \.name) { pet in
+                        HStack(spacing: 10) {
+                            PetIslandSprite(path: pet.iconPath, size: 36, showHalo: true)
+                            
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(pet.name)
+                                    .font(.system(size: 13, weight: .bold))
+                                
+                                // FIXED: Displaying Hunger % for lock screen parity
+                                Text("\(Int(pet.initialHunger))% Hunger")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(.secondary)
+                            }
                         }
+                        .padding(10)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(.ultraThinMaterial))
                     }
-                    .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(.ultraThinMaterial))
                 }
             }
             .padding()
@@ -31,34 +39,42 @@ struct AroWidgetLiveActivity: Widget {
 
         } dynamicIsland: { context in
             DynamicIsland {
-                // EXPANDED VIEW
+                // --- EXPANDED VIEW (Long Press) ---
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack(spacing: 25) {
+                    HStack(spacing: 22) {
                         ForEach(context.state.activePets, id: \.name) { pet in
-                            VStack {
-                                PetIslandSprite(path: pet.iconPath)
-                                Text(pet.name).font(.caption2).bold()
+                            VStack(spacing: 5) {
+                                PetIslandSprite(path: pet.iconPath, size: 48, showHalo: true)
                                 
-                                // UNIFIED: Percentage label matching Widget
                                 Text("\(Int(pet.initialHunger))%")
-                                    .font(.system(size: 8, weight: .bold))
+                                    .font(.caption)
+                                    .bold()
+                                
+                                Text(pet.name)
+                                    .font(.system(size: 8, weight: .semibold))
+                                    .foregroundColor(.secondary)
                             }
                         }
                     }
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 12)
                 }
             } compactLeading: {
-                if let pet = context.state.activePets.first {
-                    PetIslandSprite(path: pet.iconPath)
+                // Pill View Left
+                if let firstPet = context.state.activePets.first {
+                    PetIslandSprite(path: firstPet.iconPath, size: 22, showHalo: false)
                 }
             } compactTrailing: {
-                if let pet = context.state.activePets.first {
-                    Text("\(Int(pet.initialHunger))%")
-                        .font(.caption2).bold()
+                // Pill View Right
+                if let firstPet = context.state.activePets.first {
+                    Text("\(Int(firstPet.initialHunger))%")
+                        .font(.caption2)
+                        .bold()
+                        .foregroundColor(.green)
                 }
             } minimal: {
-                if let pet = context.state.activePets.first {
-                    PetIslandSprite(path: pet.iconPath)
+                // Tiny circle view
+                if let firstPet = context.state.activePets.first {
+                    PetIslandSprite(path: firstPet.iconPath, size: 20, showHalo: true)
                 }
             }
             .widgetURL(URL(string: "aroapp://launch"))
@@ -66,17 +82,31 @@ struct AroWidgetLiveActivity: Widget {
     }
 }
 
+// MARK: - POLISHED SPRITE COMPONENT
 struct PetIslandSprite: View {
     let path: String
+    let size: CGFloat
+    let showHalo: Bool
+    
     var body: some View {
-        if let uiImage = UIImage(named: path) {
-            Image(uiImage: uiImage)
-                .interpolation(.none)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 22, height: 22)
-        } else {
-            Text("🐾")
+        ZStack {
+            if showHalo {
+                Circle()
+                    .fill(Color.white.opacity(0.18))
+                    .frame(width: size * 1.35, height: size * 1.35)
+            }
+            
+            if let uiImage = UIImage(named: path) {
+                Image(uiImage: uiImage)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: size, height: size)
+            } else {
+                Text("🐾")
+                    .font(.system(size: size * 0.75))
+            }
         }
+        .frame(width: size, height: size)
     }
 }
