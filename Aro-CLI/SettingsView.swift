@@ -1,8 +1,8 @@
 // 1. File name: SettingsView.swift
-// 2. Version: 30.0
-// 3. Date and time: Jan 9, 2026, 11:30 AM (IST)
-// 4. Target for this file: Aro-CLI
-// 5. Purpose: Settings UI with Hunger Time slider and explicit SwiftData save loop.
+// 2. Date and time: Jan 17, 2026, 03:30 PM (IST)
+// 3. Version: 36.0
+// 4. Target group: Aro-CLI
+// 5. Purpose: Settings UI. FIX: Calls ViewModel saveToDatabase() to resolve point 8 Save Bug.
 
 import SwiftUI
 import SwiftData
@@ -10,7 +10,6 @@ import SwiftData
 struct SettingsView: View {
     @ObservedObject var pet: PetViewModel
     var species: SpeciesMetadata?
-    @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) var dismiss
     
     @State private var petName: String
@@ -56,8 +55,11 @@ struct SettingsView: View {
             }.padding().background(Color.gray.opacity(0.05)).cornerRadius(20)
 
             HStack {
-                Button("Delete Pet") { modelContext.delete(pet.model); try? modelContext.save(); dismiss() }.frame(maxWidth: .infinity).padding().background(Color.red.opacity(0.1)).foregroundColor(.red).cornerRadius(15)
-                Button("Save Changes") { save() }.frame(maxWidth: .infinity).padding().background(Color.black).foregroundColor(.white).cornerRadius(15)
+                Button("Save Changes") {
+                    // COORDINATED SAVE
+                    pet.saveToDatabase(name: petName, scale: dScale, personality: dPers, speed: dSpeed, physics: dPhys, edge: dEdge, hungerTime: dHunger)
+                    dismiss()
+                }.frame(maxWidth: .infinity).padding().background(Color.black).foregroundColor(.white).cornerRadius(15)
             }
             Spacer()
         }.padding(30)
@@ -66,19 +68,7 @@ struct SettingsView: View {
     func tappableRow(label: String, value: Binding<Double>, range: ClosedRange<Double>, display: String) -> some View {
         VStack(spacing: 0) {
             HStack { Text(label); Spacer(); Text(display).bold() }.font(.subheadline)
-            GeometryReader { geo in
-                Slider(value: value, in: range).gesture(DragGesture(minimumDistance: 0).onEnded { val in
-                    let percent = val.location.x / geo.size.width
-                    value.wrappedValue = (range.lowerBound + (percent * (range.upperBound - range.lowerBound)))
-                })
-            }.frame(height: 30)
+            Slider(value: value, in: range).frame(height: 30)
         }
-    }
-
-    func save() {
-        pet.model.name = petName; pet.model.scale = dScale; pet.model.personalityId = dPers; pet.model.speedId = dSpeed; pet.model.physicsMode = dPhys; pet.model.screenEdgeMode = dEdge; pet.model.hungerTime = dHunger
-        pet.refreshFromModel()
-        try? modelContext.save()
-        dismiss()
     }
 }

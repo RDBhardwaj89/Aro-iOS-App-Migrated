@@ -1,14 +1,14 @@
 // 1. File name: PetModel.swift
-// 2. Date and Time: 15-Jan-2026, 01:15 PM IST
-// 3. Version: 68.0
+// 2. Date and Time: 17-Jan-2026, 01:05 PM IST
+// 3. Version: 68.1
 // 4. Target group: Aro-CLI
-// 5. Purpose: Complete Relational Schema. Added explicit initializers to resolve SwiftData 'backingData' errors.
+// 5. Purpose: SwiftData Model definition. Standardized schema for pet persistence and launch states.
 
 import Foundation
 import SwiftData
 
 @Model
-class SpeciesMetadata {
+final class SpeciesMetadata {
     @Attribute(.unique) var speciesId: Int
     var name: String
     var basePath: String
@@ -28,7 +28,7 @@ class SpeciesMetadata {
 }
 
 @Model
-class AnimationMetadata {
+final class AnimationMetadata {
     var speciesId: Int
     var name: String
     var folderName: String
@@ -51,11 +51,12 @@ class AnimationMetadata {
 }
 
 @Model
-class FoodMetadata {
+final class FoodMetadata {
     @Attribute(.unique) var foodId: Int
     var nameKey: String
     var filename: String
     var isVegetarian: Bool
+    
     init(id: Int, name: String, file: String, isVeg: Bool) {
         self.foodId = id
         self.nameKey = name
@@ -65,9 +66,10 @@ class FoodMetadata {
 }
 
 @Model
-class DietMetadata {
+final class DietMetadata {
     var speciesId: Int
     var foodId: Int
+    
     init(speciesId: Int, foodId: Int) {
         self.speciesId = speciesId
         self.foodId = foodId
@@ -75,7 +77,7 @@ class DietMetadata {
 }
 
 @Model
-class PetModel {
+final class PetModel {
     @Attribute(.unique) var id: UUID = UUID()
     var name: String
     var speciesId: Int
@@ -98,5 +100,6 @@ class PetModel {
         self.lastUpdate = Date()
         self.hungerRate = 0.2
         self.hungerTime = 50.0
+        self.hunger = 100.0
     }
 }
